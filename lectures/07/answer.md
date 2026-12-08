@@ -4,20 +4,69 @@
 
 <!-- アカウント ID・メールアドレス・トークン・パスワード・画面の URL は書かないでください。`aws sts get-caller-identity` の `Arn` にはメールアドレスが含まれるので貼りません。plan は、problem.md の STEP 3 の手順 5 のコマンド（`terraform show -no-color day7.tfplan | sed ...`）の結果から貼ります。終わらなかった STEP は、空欄のままでかまいません。 -->
 
-- STEP 3 の plan の最後の行：
+- STEP 3 の plan の最後の行：Plan: 36 to add, 0 to change, 0 to destroy.
 - STEP 3 の plan のうち、`aws_lambda_function.chat` のブロック（`# aws_lambda_function.chat will be created` の行から、対応する `}` まで）：
 
 ```text
+# aws_lambda_function.chat will be created
+  + resource "aws_lambda_function" "chat" {
+      + architectures                  = (known after apply)
+      + arn                            = (known after apply)
+      + code_sha256                    = (known after apply)
+      + filename                       = "./.build/chat_lambda.zip"
+      + function_name                  = "simplechat-chat"
+      + handler                        = "index.lambda_handler"
+      + id                             = (known after apply)
+      + invoke_arn                     = (known after apply)
+      + last_modified                  = (known after apply)
+      + memory_size                    = 128
+      + package_type                   = "Zip"
+      + publish                        = false
+      + qualified_arn                  = (known after apply)
+      + qualified_invoke_arn           = (known after apply)
+      + region                         = "us-east-1"
+      + reserved_concurrent_executions = -1
+      + response_streaming_invoke_arn  = (known after apply)
+      + role                           = (known after apply)
+      + runtime                        = "python3.14"
+      + signing_job_arn                = (known after apply)
+      + signing_profile_version_arn    = (known after apply)
+      + skip_destroy                   = false
+      + source_code_hash               = "97za2F2JQ5p2DkQFhVZZKgsRebHPG5rElraaqnXIPoM="
+      + source_code_size               = (known after apply)
+      + tags_all                       = {
+          + "Environment" = "Dev"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "simplechat"
+        }
+      + timeout                        = 30
+      + version                        = (known after apply)
 
+      + environment {
+          + variables = {
+              + "MODEL_ID"                = "us.amazon.nova-lite-v1:0"
+              + "SHARED_BEDROCK_ROLE_ARN" = "arn:aws:iam::801829805030:role/simplechat-shared-bedrock"
+            }
+        }
+
+      + ephemeral_storage (known after apply)
+
+      + logging_config (known after apply)
+
+      + tracing_config (known after apply)
+    }
 ```
 
-- STEP 4 の apply の最後の行：
-- STEP 4 の `cloudfront_distribution_id`：
-- STEP 5 のログイン前の API の結果（`curl` の 1 行目）：
+- STEP 4 の apply の最後の行：Apply complete! Resources: 36 added, 0 changed, 0 destroyed.
+- STEP 4 の `cloudfront_distribution_id`：cloudfront_distribution_id = "E2CFUZMCRDD99K"
+- STEP 5 のログイン前の API の結果（`curl` の 1 行目）：HTTP/2 401 
 - STEP 5 の Lambda のログ（STEP 5 の手順 7 のコマンドで表示された行）：
 
 ```text
-
+"Bedrock response" ?REPORT'
+2026-12-07T02:33:13.632000+00:00 2026/12/07/[$LATEST]ff30447c724d4e948d3a1c7096aa1223 Using model: us.amazon.nova-lite-v1:0
+2026-12-07T02:33:14.586000+00:00 2026/12/07/[$LATEST]ff30447c724d4e948d3a1c7096aa1223 Bedrock response: {"output": {"message": {"content": [{"text": "こんにちは！今日はどのようなお手伝いが必要ですか？質問や話題があれば、ぜひ教えてください。楽しくお話しましょう！"}], "role": "assistant"}}, "stopReason": "end_turn", "usage": {"inputTokens": 3, "outputTokens": 32, "totalTokens": 35, "cacheReadInputTokenCount": 0, "cacheWriteInputTokenCount": 0}}
+2026-12-07T02:33:14.593000+00:00 2026/12/07/[$LATEST]ff30447c724d4e948d3a1c7096aa1223 REPORT RequestId: bc03df2d-ef52-4c4b-ab3e-89db1d1ce43a    Duration: 2771.13 ms    Billed Duration: 3121 ms        Memory Size: 128 MB       Max Memory Used: 90 MB  Init Duration: 349.35 ms
 ```
 
 - 気づき・疑問：
@@ -26,11 +75,16 @@
 
 <!-- 基礎・実装・発展1・発展2の順に進め、できたところまで書いて提出します。 -->
 
-- どこまで進んだか：基礎 / 実装 / 発展1 / 発展2
+- どこまで進んだか：基礎 
 - やったこと：
 - 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：
-- AI ツールを使った箇所と、自分で確かめた範囲：
-- 気づき・疑問：
+    - ログで確認できた部分は、各動作が起きた時間、モデルを呼ぶ、モデルからのレスポンス、使用したトークン量、Lambda関数の実行時間、課金対象になる時間、Lambda関数に割り当てたメモリ、最大メモリ使用量、実行環境の初期化時間
+    - 公開範囲についてはログインなしだとchatのapiを使えないことが確認できた
+    - adminで設定したユーザのみがログインできることを確認した
+    - S3のアクセスはパブリックのアクセスができないようになっている
+    - 構成は、S3で保存されている画面をClaudFrontで表示し、それを通じてユーザは認証とAPIを使える方式。APIの内部ではLambda関数が動いていて、そこでllmを呼び出している。
+    - 推論の月額は、先ほどは入力トークンが3だったが少なかったので10として、出力トークンは先ほど32だったがこれも100として、入力と出力の単価は1000トークンあたりそれぞれ0.00006ドルと0.00024ドルなので、10人が一日100回使ったとすると約110円になる
+- 気づき・疑問：構成を分けている意味があまりわかっていなかったが、権限を切り分けることができていることが一番の利点に感じた
 
 ### 実装 の記録
 
@@ -74,6 +128,6 @@
 <!-- 宿題まで書き終え、もう AWS を使わないと決めたときに片付けて、この欄を書いて push します。
      期限を過ぎても発展を続ける場合は「後で行う」を選んで予定の時期を書き、片付けたらこの欄を書き直して push します。 -->
 
-- 片付けの状況：済 / 後で行う（予定の時期：　　）
-- `terraform destroy` の最後の行：
-- state 用のバケットの削除（`delete-state-bucket.sh` の最後の行。バケット名に含まれるアカウント ID は伏せます）：
+- 片付けの状況：済 
+- `terraform destroy` の最後の行：Destroy complete! Resources: 36 destroyed.
+- state 用のバケットの削除（`delete-state-bucket.sh` の最後の行。バケット名に含まれるアカウント ID は伏せます）：バケット ---------- を削除しました。
